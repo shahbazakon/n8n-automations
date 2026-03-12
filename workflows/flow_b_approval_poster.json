@@ -1,0 +1,1236 @@
+{
+    "name": "Flow B — Approval Checker & Posting",
+    "nodes": [
+        {
+            "parameters": {
+                "content": "## 🚀 FLOW B — APPROVAL CHECKER & POSTING\n**Trigger:** Every 2 hours, 8 AM – 10 PM\n\n**What it does:**\n1. Reads Google Sheet for rows with `Post Status = Approved`\n2. Downloads the file from Google Drive (In Progress folder)\n3. Prepares platform-specific captions (character limits enforced)\n4. Routes to Career / Social / All platforms via Switch node\n5. Posts to all applicable platforms in parallel\n6. Merges results → updates Sheet → sends Telegram notification\n\n**Your only manual action:** Change `Waiting → Approved` in the Sheet.\n\n⚙️ **Credentials needed:** Google Sheets, Google Drive, Telegram, LinkedIn, Twitter/X, Instagram (HTTP), Facebook (HTTP), Threads (HTTP), TikTok (HTTP), Pinterest, Snapchat (HTTP), YouTube",
+                "height": 330,
+                "width": 620,
+                "color": 4
+            },
+            "id": "b0000000-note-0000-0000-000000000001",
+            "name": "📋 FLOW OVERVIEW",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                240,
+                60
+            ]
+        },
+        {
+            "parameters": {
+                "content": "## ⏰ STEP 1 — TRIGGER\nSchedule trigger runs every 2 hours between 8 AM and 10 PM daily.\n\nReads Google Sheets for any row where `Post Status = Approved`.\nIf none found → workflow stops silently.",
+                "height": 160,
+                "width": 420,
+                "color": 5
+            },
+            "id": "b0000000-note-0000-0000-000000000002",
+            "name": "⏰ Step 1 Note",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                240,
+                420
+            ]
+        },
+        {
+            "parameters": {
+                "content": "## 📥 STEP 2 — DOWNLOAD & PREPARE\nDownloads the file binary from Google Drive (In Progress folder).\n\nCode node truncates captions per platform limits:\n- Twitter: 270 chars\n- Threads: 500 chars\n- Pinterest: 500 chars\n- Instagram: 2,200 chars\n- LinkedIn: 3,000 chars\n- YouTube: 5,000 chars",
+                "height": 200,
+                "width": 420,
+                "color": 5
+            },
+            "id": "b0000000-note-0000-0000-000000000003",
+            "name": "📥 Step 2 Note",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                1000,
+                420
+            ]
+        },
+        {
+            "parameters": {
+                "content": "## 🔀 STEP 3 — ROUTING\nSwitch node reads `Platform Category` from Sheet:\n\n- **Career** → LinkedIn, Twitter/X, Pinterest Career Board\n- **Social** → Instagram, Facebook, Threads, TikTok, Snapchat, Pinterest Social, YouTube Shorts\n- **All** → All platforms above\n\n⚠️ All posting nodes have `continueOnFail: true` so one platform failing doesn't break others.",
+                "height": 200,
+                "width": 460,
+                "color": 6
+            },
+            "id": "b0000000-note-0000-0000-000000000004",
+            "name": "🔀 Step 3 Note",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                1500,
+                420
+            ]
+        },
+        {
+            "parameters": {
+                "content": "## 🏢 CAREER PLATFORMS\nLinkedIn, Twitter/X, Pinterest Career Board\n\n💡 Replace credential IDs with your actual n8n credential IDs after import.",
+                "height": 130,
+                "width": 300,
+                "color": 3
+            },
+            "id": "b0000000-note-0000-0000-000000000005",
+            "name": "🏢 Career Note",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                1760,
+                60
+            ]
+        },
+        {
+            "parameters": {
+                "content": "## 🎉 SOCIAL PLATFORMS\nInstagram (Image/Reel), Facebook, Threads, TikTok, Snapchat, Pinterest Social, YouTube Shorts\n\n💡 `Is Video?` IF node splits image vs video paths.",
+                "height": 130,
+                "width": 300,
+                "color": 3
+            },
+            "id": "b0000000-note-0000-0000-000000000006",
+            "name": "🎉 Social Note",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                1760,
+                540
+            ]
+        },
+        {
+            "parameters": {
+                "content": "## ✅ STEP 4 — RESULTS & UPDATE\nAll platform results are merged then analyzed.\n\n**Success:** Move file to Done Posts → Update Sheet (Posted) → Telegram with live URLs.\n**Failure:** Update Sheet (Failed + error log + attempt count) → Telegram alert.\n\nFlow C (nightly) retries failures up to 3 times total.",
+                "height": 170,
+                "width": 460,
+                "color": 7
+            },
+            "id": "b0000000-note-0000-0000-000000000007",
+            "name": "✅ Step 4 Note",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                2680,
+                420
+            ]
+        },
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "field": "cronExpression",
+                            "expression": "0 8-22/2 * * *"
+                        }
+                    ]
+                }
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000001",
+            "name": "Every 2hrs Trigger",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1.1,
+            "position": [
+                240,
+                620
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "getAll",
+                "documentId": {
+                    "__rl": true,
+                    "value": "={{$env.GOOGLE_SHEET_ID}}",
+                    "mode": "id"
+                },
+                "sheetName": {
+                    "__rl": true,
+                    "value": "Social Media Agent — Content Log",
+                    "mode": "name"
+                },
+                "options": {
+                    "returnAllMatches": true
+                }
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000002",
+            "name": "Get Approved Rows",
+            "type": "n8n-nodes-base.googleSheets",
+            "typeVersion": 4.4,
+            "position": [
+                460,
+                620
+            ],
+            "credentials": {
+                "googleSheetsOAuth2Api": {
+                    "id": "google-sheets-cred",
+                    "name": "Google Sheets account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "jsCode": "// Filter only rows where Post Status = Approved\nconst allRows = $input.all();\nconst approved = allRows.filter(item => (item.json['Post Status'] || '').trim() === 'Approved');\nreturn approved;"
+            },
+            "id": "b1b2c3d4-0002-0002-0002-00000000002a",
+            "name": "Filter Approved Only",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                680,
+                620
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "strict"
+                    },
+                    "conditions": [
+                        {
+                            "id": "check-approved",
+                            "leftValue": "={{ $items().length }}",
+                            "rightValue": 0,
+                            "operator": {
+                                "type": "number",
+                                "operation": "gt"
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000003",
+            "name": "Any Approved Posts?",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2,
+            "position": [
+                900,
+                620
+            ]
+        },
+        {
+            "parameters": {
+                "batchSize": 1,
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000004",
+            "name": "Loop Approved Posts",
+            "type": "n8n-nodes-base.splitInBatches",
+            "typeVersion": 2,
+            "position": [
+                1120,
+                540
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "download",
+                "fileId": {
+                    "__rl": true,
+                    "value": "={{ ($json['Drive URL'] || '').match(/\\/d\\/([^/?]+)/)?.[1] || '' }}",
+                    "mode": "id"
+                },
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000005",
+            "name": "Download Content File",
+            "type": "n8n-nodes-base.googleDrive",
+            "typeVersion": 3,
+            "position": [
+                1340,
+                540
+            ],
+            "continueOnFail": true,
+            "credentials": {
+                "googleDriveOAuth2Api": {
+                    "id": "google-drive-cred",
+                    "name": "Google Drive account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "jsCode": "const item = $input.item.json;\nconst caption = item['AI Caption'] || '';\n\nfunction truncate(text, maxLen) {\n  if (!text) return '';\n  return text.length > maxLen ? text.substring(0, maxLen - 3) + '...' : text;\n}\n\nconst fileId = (item['Drive URL'] || '').match(/\\/d\\/([^/?]+)/)?.[1] || '';\n\nreturn [{\n  json: {\n    ...item,\n    captions: {\n      twitter: truncate(caption, 270),\n      linkedin: truncate(caption, 3000),\n      instagram: truncate(caption, 2200),\n      facebook: caption,\n      threads: truncate(caption, 500),\n      tiktok: truncate(caption, 2200),\n      pinterest: truncate(caption, 500),\n      youtube: truncate(caption, 5000),\n      youtube_title: truncate(item['File Name'] || 'New Short', 100)\n    },\n    file_id: fileId,\n    drive_file_url: 'https://drive.google.com/uc?export=view&id=' + fileId,\n    is_video: (item['File Type'] || '').toLowerCase() === 'video',\n    attempt_count: parseInt(item['Attempt Count'] || '0', 10)\n  }\n}];"
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000006",
+            "name": "Prepare Platform Captions",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                1560,
+                540
+            ]
+        },
+        {
+            "parameters": {
+                "rules": {
+                    "rules": [
+                        {
+                            "conditions": {
+                                "options": {
+                                    "caseSensitive": false,
+                                    "leftValue": "",
+                                    "typeValidation": "strict"
+                                },
+                                "conditions": [
+                                    {
+                                        "id": "career-rule",
+                                        "leftValue": "={{ $json['Platform Category'] }}",
+                                        "rightValue": "Career",
+                                        "operator": {
+                                            "type": "string",
+                                            "operation": "equals"
+                                        }
+                                    }
+                                ],
+                                "combinator": "and"
+                            },
+                            "renameOutput": true,
+                            "outputKey": "Career"
+                        },
+                        {
+                            "conditions": {
+                                "options": {
+                                    "caseSensitive": false,
+                                    "leftValue": "",
+                                    "typeValidation": "strict"
+                                },
+                                "conditions": [
+                                    {
+                                        "id": "social-rule",
+                                        "leftValue": "={{ $json['Platform Category'] }}",
+                                        "rightValue": "Social",
+                                        "operator": {
+                                            "type": "string",
+                                            "operation": "equals"
+                                        }
+                                    }
+                                ],
+                                "combinator": "and"
+                            },
+                            "renameOutput": true,
+                            "outputKey": "Social"
+                        },
+                        {
+                            "conditions": {
+                                "options": {
+                                    "caseSensitive": false,
+                                    "leftValue": "",
+                                    "typeValidation": "strict"
+                                },
+                                "conditions": [
+                                    {
+                                        "id": "all-rule",
+                                        "leftValue": "={{ $json['Platform Category'] }}",
+                                        "rightValue": "All",
+                                        "operator": {
+                                            "type": "string",
+                                            "operation": "equals"
+                                        }
+                                    }
+                                ],
+                                "combinator": "and"
+                            },
+                            "renameOutput": true,
+                            "outputKey": "All"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000007",
+            "name": "Route by Category",
+            "type": "n8n-nodes-base.switch",
+            "typeVersion": 2,
+            "position": [
+                1780,
+                540
+            ]
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "https://api.linkedin.com/v2/ugcPosts",
+                "sendBody": true,
+                "contentType": "json",
+                "jsonBody": "={\n  \"author\": \"urn:li:person:{{$env.LINKEDIN_PERSON_ID}}\",\n  \"lifecycleState\": \"PUBLISHED\",\n  \"specificContent\": {\n    \"com.linkedin.ugc.ShareContent\": {\n      \"shareCommentary\": { \"text\": \"{{ $json.captions.linkedin }}\" },\n      \"shareMediaCategory\": \"NONE\"\n    }\n  },\n  \"visibility\": { \"com.linkedin.ugc.MemberNetworkVisibility\": \"PUBLIC\" }\n}",
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000008",
+            "name": "POST: LinkedIn",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                2020,
+                200
+            ],
+            "continueOnFail": true
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "https://api.twitter.com/2/tweets",
+                "sendBody": true,
+                "contentType": "json",
+                "jsonBody": "={ \"text\": \"{{ $json.captions.twitter }}\" }",
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000009",
+            "name": "POST: Twitter/X",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                2020,
+                360
+            ],
+            "continueOnFail": true
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "https://api.pinterest.com/v5/pins",
+                "sendBody": true,
+                "contentType": "json",
+                "jsonBody": "={\n  \"board_id\": \"{{$env.CAREER_BOARD_ID}}\",\n  \"media_source\": { \"source_type\": \"image_url\", \"url\": \"{{ $json.drive_file_url }}\" },\n  \"title\": \"{{ $json['File Name'] }}\",\n  \"description\": \"{{ $json.captions.pinterest }}\"\n}",
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000010",
+            "name": "POST: Pinterest Career",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                2020,
+                520
+            ],
+            "continueOnFail": true
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "strict"
+                    },
+                    "conditions": [
+                        {
+                            "id": "is-video",
+                            "leftValue": "={{ $json.is_video }}",
+                            "rightValue": true,
+                            "operator": {
+                                "type": "boolean",
+                                "operation": "true"
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000011",
+            "name": "Is Video?",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2,
+            "position": [
+                2020,
+                760
+            ]
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "=https://graph.instagram.com/v17.0/{{ $env.IG_USER_ID }}/media",
+                "sendBody": true,
+                "contentType": "json",
+                "jsonBody": "={\n  \"image_url\": \"{{ $json.drive_file_url }}\",\n  \"caption\": \"{{ $json.captions.instagram }}\",\n  \"access_token\": \"{{ $env.IG_ACCESS_TOKEN }}\"\n}",
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000012",
+            "name": "POST: Instagram Image",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                2240,
+                700
+            ],
+            "continueOnFail": true
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "=https://graph.instagram.com/v17.0/{{ $env.IG_USER_ID }}/media",
+                "sendBody": true,
+                "contentType": "json",
+                "jsonBody": "={\n  \"video_url\": \"{{ $json.drive_file_url }}\",\n  \"media_type\": \"REELS\",\n  \"caption\": \"{{ $json.captions.instagram }}\",\n  \"access_token\": \"{{ $env.IG_ACCESS_TOKEN }}\"\n}",
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000013",
+            "name": "POST: Instagram Reel",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                2240,
+                860
+            ],
+            "continueOnFail": true
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "=https://graph.facebook.com/v17.0/{{ $env.FB_PAGE_ID }}/photos",
+                "sendBody": true,
+                "contentType": "json",
+                "jsonBody": "={\n  \"url\": \"{{ $json.drive_file_url }}\",\n  \"message\": \"{{ $json.captions.facebook }}\",\n  \"access_token\": \"{{ $env.FB_PAGE_TOKEN }}\"\n}",
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000014",
+            "name": "POST: Facebook Page",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                2240,
+                1020
+            ],
+            "continueOnFail": true
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "=https://graph.threads.net/v1.0/{{ $env.THREADS_USER_ID }}/threads",
+                "sendBody": true,
+                "contentType": "json",
+                "jsonBody": "={\n  \"media_type\": \"{{ $json.is_video ? 'VIDEO' : 'IMAGE' }}\",\n  \"image_url\": \"{{ $json.is_video ? '' : $json.drive_file_url }}\",\n  \"video_url\": \"{{ $json.is_video ? $json.drive_file_url : '' }}\",\n  \"text\": \"{{ $json.captions.threads }}\",\n  \"access_token\": \"{{ $env.IG_ACCESS_TOKEN }}\"\n}",
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000015",
+            "name": "POST: Threads",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                2460,
+                700
+            ],
+            "continueOnFail": true
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "https://open.tiktokapis.com/v2/post/publish/video/init/",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        {
+                            "name": "Authorization",
+                            "value": "=Bearer {{ $env.TIKTOK_TOKEN }}"
+                        },
+                        {
+                            "name": "Content-Type",
+                            "value": "application/json; charset=UTF-8"
+                        }
+                    ]
+                },
+                "sendBody": true,
+                "contentType": "json",
+                "jsonBody": "={\n  \"post_info\": {\n    \"title\": \"{{ $json.captions.tiktok }}\",\n    \"privacy_level\": \"PUBLIC_TO_EVERYONE\"\n  },\n  \"source_info\": {\n    \"source\": \"URL\",\n    \"video_url\": \"{{ $json.drive_file_url }}\"\n  }\n}",
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000016",
+            "name": "POST: TikTok",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                2460,
+                860
+            ],
+            "continueOnFail": true
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "https://api.pinterest.com/v5/pins",
+                "sendBody": true,
+                "contentType": "json",
+                "jsonBody": "={\n  \"board_id\": \"{{ $env.SOCIAL_BOARD_ID }}\",\n  \"media_source\": { \"source_type\": \"image_url\", \"url\": \"{{ $json.drive_file_url }}\" },\n  \"title\": \"{{ $json['File Name'] }}\",\n  \"description\": \"{{ $json.captions.pinterest }}\"\n}",
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000017",
+            "name": "POST: Pinterest Social",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                2460,
+                1020
+            ],
+            "continueOnFail": true
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "=https://adsapi.snapchat.com/v1/adaccounts/{{ $env.SNAPCHAT_AD_ACCOUNT_ID }}/media",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        {
+                            "name": "Authorization",
+                            "value": "=Bearer {{ $env.SNAPCHAT_TOKEN }}"
+                        }
+                    ]
+                },
+                "sendBody": true,
+                "contentType": "json",
+                "jsonBody": "={\n  \"media_url\": \"{{ $json.drive_file_url }}\",\n  \"name\": \"{{ $json['File Name'] }}\"\n}",
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000018",
+            "name": "POST: Snapchat Story",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                2680,
+                700
+            ],
+            "continueOnFail": true
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+                "sendBody": true,
+                "contentType": "json",
+                "jsonBody": "={\n  \"snippet\": {\n    \"title\": \"{{ $json.captions.youtube_title }}\",\n    \"description\": \"{{ $json.captions.youtube }}\",\n    \"categoryId\": \"22\",\n    \"tags\": [\"shorts\", \"socialmedia\"]\n  },\n  \"status\": { \"privacyStatus\": \"public\" }\n}",
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000019",
+            "name": "POST: YouTube Shorts",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.2,
+            "position": [
+                2680,
+                860
+            ],
+            "continueOnFail": true
+        },
+        {
+            "parameters": {
+                "mode": "passThrough",
+                "output": "all"
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000020",
+            "name": "Collect All Post Results",
+            "type": "n8n-nodes-base.merge",
+            "typeVersion": 3,
+            "position": [
+                2900,
+                540
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "const allItems = $input.all();\n\nlet successPlatforms = [];\nlet failedPlatforms = [];\nlet postedUrls = [];\n\nallItems.forEach(item => {\n  const nodeName = item.pairedItem?.node || 'Unknown Platform';\n  const hasError = item.json.error || (item.json.statusCode && item.json.statusCode >= 400);\n  if (hasError) {\n    failedPlatforms.push({\n      platform: nodeName,\n      error: item.json.message || item.json.error || 'HTTP error ' + item.json.statusCode\n    });\n  } else {\n    successPlatforms.push(nodeName);\n    const url = item.json.url || item.json.post_url || item.json.permalink || item.json.id || '';\n    if (url) postedUrls.push(nodeName + ': ' + url);\n  }\n});\n\nconst first = allItems[0]?.json || {};\n\nreturn [{\n  json: {\n    content_id: first['Content ID'] || '',\n    file_name: first['File Name'] || '',\n    file_id: first.file_id || '',\n    category: first['Platform Category'] || '',\n    attempt_count: first.attempt_count || 0,\n    success_platforms: successPlatforms,\n    failed_platforms: failedPlatforms,\n    posted_urls: postedUrls.join('\\n'),\n    error_count: failedPlatforms.length,\n    all_succeeded: failedPlatforms.length === 0,\n    result_summary: '✅ ' + successPlatforms.length + ' succeeded, ❌ ' + failedPlatforms.length + ' failed'\n  }\n}];"
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000021",
+            "name": "Analyze Post Results",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                3120,
+                540
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "strict"
+                    },
+                    "conditions": [
+                        {
+                            "id": "check-success",
+                            "leftValue": "={{ $json.error_count }}",
+                            "rightValue": 0,
+                            "operator": {
+                                "type": "number",
+                                "operation": "equals"
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000022",
+            "name": "All Platforms Succeeded?",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2,
+            "position": [
+                3340,
+                540
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "move",
+                "fileId": {
+                    "__rl": true,
+                    "value": "={{ $json.file_id }}",
+                    "mode": "id"
+                },
+                "folderId": {
+                    "__rl": true,
+                    "value": "={{$env.DONE_FOLDER_ID}}",
+                    "mode": "id"
+                },
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000023",
+            "name": "Move to Done Posts",
+            "type": "n8n-nodes-base.googleDrive",
+            "typeVersion": 3,
+            "position": [
+                3560,
+                440
+            ],
+            "credentials": {
+                "googleDriveOAuth2Api": {
+                    "id": "google-drive-cred",
+                    "name": "Google Drive account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "operation": "update",
+                "documentId": {
+                    "__rl": true,
+                    "value": "={{$env.GOOGLE_SHEET_ID}}",
+                    "mode": "id"
+                },
+                "sheetName": {
+                    "__rl": true,
+                    "value": "Social Media Agent — Content Log",
+                    "mode": "name"
+                },
+                "columns": {
+                    "mappingMode": "defineBelow",
+                    "value": {
+                        "Post Status": "Posted",
+                        "Actual Post Time": "={{ new Date().toISOString() }}",
+                        "Posted URLs": "={{ $json.posted_urls }}",
+                        "Drive Status": "Done"
+                    },
+                    "matchingColumns": [
+                        "Content ID"
+                    ],
+                    "schema": []
+                },
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000024",
+            "name": "Update Row: Posted",
+            "type": "n8n-nodes-base.googleSheets",
+            "typeVersion": 4.4,
+            "position": [
+                3780,
+                440
+            ],
+            "credentials": {
+                "googleSheetsOAuth2Api": {
+                    "id": "google-sheets-cred",
+                    "name": "Google Sheets account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "chatId": "={{$env.TELEGRAM_CHAT_ID}}",
+                "text": "✅ Successfully Posted!\n📁 {{ $json.file_name }} | 🎯 {{ $json.category }}\n\n{{ $json.result_summary }}\n\nLive URLs:\n{{ $json.posted_urls || 'URLs not captured' }}",
+                "additionalFields": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000025",
+            "name": "Notify: Posted Successfully",
+            "type": "n8n-nodes-base.telegram",
+            "typeVersion": 1.1,
+            "position": [
+                4000,
+                440
+            ],
+            "credentials": {
+                "telegramApi": {
+                    "id": "telegram-cred",
+                    "name": "Telegram account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "operation": "update",
+                "documentId": {
+                    "__rl": true,
+                    "value": "={{$env.GOOGLE_SHEET_ID}}",
+                    "mode": "id"
+                },
+                "sheetName": {
+                    "__rl": true,
+                    "value": "Social Media Agent — Content Log",
+                    "mode": "name"
+                },
+                "columns": {
+                    "mappingMode": "defineBelow",
+                    "value": {
+                        "Post Status": "Failed",
+                        "Error Log": "={{ $json.failed_platforms.map(p => p.platform + ': ' + p.error).join('; ') }}",
+                        "Attempt Count": "={{ $json.attempt_count + 1 }}"
+                    },
+                    "matchingColumns": [
+                        "Content ID"
+                    ],
+                    "schema": []
+                },
+                "options": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000026",
+            "name": "Update Row: Failed",
+            "type": "n8n-nodes-base.googleSheets",
+            "typeVersion": 4.4,
+            "position": [
+                3560,
+                660
+            ],
+            "credentials": {
+                "googleSheetsOAuth2Api": {
+                    "id": "google-sheets-cred",
+                    "name": "Google Sheets account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "chatId": "={{$env.TELEGRAM_CHAT_ID}}",
+                "text": "⚠️ Posting Failed for {{ $json.file_name }}\n\nFailed platforms:\n{{ $json.failed_platforms.map(p => '• ' + p.platform + ': ' + p.error).join('\\n') }}\n\nAttempt: {{ $json.attempt_count + 1 }}/3\n{{ $json.attempt_count < 2 ? 'Will retry tonight via Flow C.' : '⛔ Max retries reached. Check Failed Posts folder.' }}",
+                "additionalFields": {}
+            },
+            "id": "b1b2c3d4-0002-0002-0002-000000000027",
+            "name": "Notify: Partial Failure",
+            "type": "n8n-nodes-base.telegram",
+            "typeVersion": 1.1,
+            "position": [
+                3780,
+                660
+            ],
+            "credentials": {
+                "telegramApi": {
+                    "id": "telegram-cred",
+                    "name": "Telegram account"
+                }
+            }
+        }
+    ],
+    "connections": {
+        "Every 2hrs Trigger": {
+            "main": [
+                [
+                    {
+                        "node": "Get Approved Rows",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Get Approved Rows": {
+            "main": [
+                [
+                    {
+                        "node": "Filter Approved Only",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Filter Approved Only": {
+            "main": [
+                [
+                    {
+                        "node": "Any Approved Posts?",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Any Approved Posts?": {
+            "main": [
+                [
+                    {
+                        "node": "Loop Approved Posts",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                []
+            ]
+        },
+        "Loop Approved Posts": {
+            "main": [
+                [
+                    {
+                        "node": "Download Content File",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Collect All Post Results",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Download Content File": {
+            "main": [
+                [
+                    {
+                        "node": "Prepare Platform Captions",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Prepare Platform Captions": {
+            "main": [
+                [
+                    {
+                        "node": "Route by Category",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Route by Category": {
+            "main": [
+                [
+                    {
+                        "node": "POST: LinkedIn",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "POST: Twitter/X",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "POST: Pinterest Career",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Is Video?",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "POST: Facebook Page",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "POST: Threads",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "POST: Pinterest Social",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "POST: LinkedIn",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "POST: Twitter/X",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "POST: Pinterest Career",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "Is Video?",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "POST: Facebook Page",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "POST: Threads",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "POST: Pinterest Social",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "POST: LinkedIn": {
+            "main": [
+                [
+                    {
+                        "node": "Collect All Post Results",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "POST: Twitter/X": {
+            "main": [
+                [
+                    {
+                        "node": "Collect All Post Results",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "POST: Pinterest Career": {
+            "main": [
+                [
+                    {
+                        "node": "Collect All Post Results",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Is Video?": {
+            "main": [
+                [
+                    {
+                        "node": "POST: Instagram Reel",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "POST: TikTok",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "POST: YouTube Shorts",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "POST: Instagram Image",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "POST: Instagram Image": {
+            "main": [
+                [
+                    {
+                        "node": "POST: Snapchat Story",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "POST: Instagram Reel": {
+            "main": [
+                [
+                    {
+                        "node": "POST: Snapchat Story",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "POST: TikTok": {
+            "main": [
+                [
+                    {
+                        "node": "Collect All Post Results",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "POST: YouTube Shorts": {
+            "main": [
+                [
+                    {
+                        "node": "Collect All Post Results",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "POST: Snapchat Story": {
+            "main": [
+                [
+                    {
+                        "node": "Collect All Post Results",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "POST: Facebook Page": {
+            "main": [
+                [
+                    {
+                        "node": "Collect All Post Results",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "POST: Threads": {
+            "main": [
+                [
+                    {
+                        "node": "Collect All Post Results",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "POST: Pinterest Social": {
+            "main": [
+                [
+                    {
+                        "node": "Collect All Post Results",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Collect All Post Results": {
+            "main": [
+                [
+                    {
+                        "node": "Analyze Post Results",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Analyze Post Results": {
+            "main": [
+                [
+                    {
+                        "node": "All Platforms Succeeded?",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "All Platforms Succeeded?": {
+            "main": [
+                [
+                    {
+                        "node": "Move to Done Posts",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Update Row: Failed",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Move to Done Posts": {
+            "main": [
+                [
+                    {
+                        "node": "Update Row: Posted",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Update Row: Posted": {
+            "main": [
+                [
+                    {
+                        "node": "Notify: Posted Successfully",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Update Row: Failed": {
+            "main": [
+                [
+                    {
+                        "node": "Notify: Partial Failure",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "pinData": {},
+    "settings": {
+        "executionOrder": "v1",
+        "errorWorkflow": "",
+        "callerPolicy": "workflowsFromSameOwner",
+        "timezone": "America/New_York"
+    },
+    "staticData": null,
+    "tags": [
+        {
+            "name": "social-media-agent"
+        }
+    ],
+    "triggerCount": 1,
+    "versionId": "2"
+}

@@ -1,0 +1,865 @@
+{
+    "name": "Flow A — Daily Content Discovery",
+    "nodes": [
+        {
+            "parameters": {
+                "content": "## 🔍 FLOW A — DAILY CONTENT DISCOVERY\n**Trigger:** Every day at 8:00 AM (+ Manual Test trigger)\n\n**What it does:**\n1. Reads Google Sheets to get already-processed file IDs (de-duplication)\n2. Lists all files in your Init Posts Google Drive folder\n3. Filters out any already-tracked files\n4. Loops each new file: downloads it, detects category, runs AI analysis\n5. Generates unique Content IDs + optimal posting times\n6. Moves file to In Progress, creates Google Sheets row (Status = `Waiting`)\n7. Sends Telegram notification with caption preview\n\n⚙️ **Credentials needed:** Google Sheets, Google Drive, OpenAI, Telegram\n\n📁 **Drop your content** in Init Posts folder and this flow handles the rest.",
+                "height": 300,
+                "width": 620,
+                "color": 4
+            },
+            "id": "a0000000-note-0000-0000-000000000001",
+            "name": "📋 FLOW OVERVIEW",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                240,
+                -100
+            ]
+        },
+        {
+            "parameters": {
+                "content": "## ⏰ STEP 1 — TRIGGER\nTwo entry points run in parallel:\n- **Daily 8AM:** Auto-runs every morning\n- **Manual Test:** Click \"Test workflow\" during setup\n\nBoth immediately fan out to fetch Sheet IDs + Drive files in parallel.",
+                "height": 160,
+                "width": 340,
+                "color": 5
+            },
+            "id": "a0000000-note-0000-0000-000000000002",
+            "name": "⏰ Step 1 Note",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                240,
+                560
+            ]
+        },
+        {
+            "parameters": {
+                "content": "## 🗂️ STEP 2 — DE-DUPLICATION\nFetches all Drive URLs already tracked in the Sheet.\n\nCode node compares Drive file IDs against those URLs so the same file is never processed twice — even if you re-run the flow manually.",
+                "height": 160,
+                "width": 380,
+                "color": 5
+            },
+            "id": "a0000000-note-0000-0000-000000000003",
+            "name": "🗂️ Step 2 Note",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                440,
+                560
+            ]
+        },
+        {
+            "parameters": {
+                "content": "## 🔄 STEP 3 — FILE LOOP\nSplit In Batches (size 1) processes one file at a time.\n\n- Output 0 (batch items): goes through processing pipeline\n- Output 1 (done): connects to Collect All Results → Summary Telegram",
+                "height": 150,
+                "width": 360,
+                "color": 5
+            },
+            "id": "a0000000-note-0000-0000-000000000004",
+            "name": "🔄 Step 3 Note",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                1100,
+                560
+            ]
+        },
+        {
+            "parameters": {
+                "content": "## 🤖 STEP 4 — AI ANALYSIS\n**Detect Category from Name** (Code node):\n- Filename `career_*` → Career (skips AI)\n- Filename `social_*` → Social (skips AI)\n- Otherwise → passes to GPT-4o Vision\n\n**AI Vision Analysis:** GPT-4o classifies content theme, mood, category, quality.\n\n**AI Caption Generator:** GPT-4o generates 3 caption variations.\n\n💡 Requires OpenAI API key with GPT-4o access.",
+                "height": 220,
+                "width": 400,
+                "color": 6
+            },
+            "id": "a0000000-note-0000-0000-000000000005",
+            "name": "🤖 Step 4 Note",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                1760,
+                560
+            ]
+        },
+        {
+            "parameters": {
+                "content": "## 📊 STEP 5 — OUTPUT\n- **Move to In Progress:** File leaves Init Posts folder\n- **Create Sheet Row:** 15 columns populated, Status = `Waiting`\n- **Telegram:** Sends approval request with caption preview\n\n⚠️ You must change `Waiting → Approved` in the Sheet. Flow B will then pick it up on its next 2-hour check.",
+                "height": 180,
+                "width": 400,
+                "color": 7
+            },
+            "id": "a0000000-note-0000-0000-000000000006",
+            "name": "📊 Step 5 Note",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                3080,
+                560
+            ]
+        },
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "triggerAtHour": 8
+                        }
+                    ]
+                }
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000001",
+            "name": "Daily 8AM Trigger",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1.1,
+            "position": [
+                240,
+                300
+            ]
+        },
+        {
+            "parameters": {},
+            "id": "a1b2c3d4-0001-0001-0001-000000000002",
+            "name": "Manual Test Trigger",
+            "type": "n8n-nodes-base.manualTrigger",
+            "typeVersion": 1,
+            "position": [
+                240,
+                460
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "getAll",
+                "documentId": {
+                    "__rl": true,
+                    "value": "={{$env.GOOGLE_SHEET_ID}}",
+                    "mode": "id"
+                },
+                "sheetName": {
+                    "__rl": true,
+                    "value": "Social Media Agent — Content Log",
+                    "mode": "name"
+                },
+                "options": {
+                    "returnAllMatches": true
+                }
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000003",
+            "name": "Get All Processed IDs",
+            "type": "n8n-nodes-base.googleSheets",
+            "typeVersion": 4.4,
+            "position": [
+                460,
+                380
+            ],
+            "credentials": {
+                "googleSheetsOAuth2Api": {
+                    "id": "google-sheets-cred",
+                    "name": "Google Sheets account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "operation": "getChildren",
+                "driveId": {
+                    "__rl": true,
+                    "mode": "list",
+                    "value": "My Drive"
+                },
+                "folderId": {
+                    "__rl": true,
+                    "value": "={{$env.INIT_FOLDER_ID}}",
+                    "mode": "id"
+                },
+                "options": {
+                    "fields": "id, name, mimeType, parents, createdTime"
+                }
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000004",
+            "name": "List Init Posts Files",
+            "type": "n8n-nodes-base.googleDrive",
+            "typeVersion": 3,
+            "position": [
+                460,
+                520
+            ],
+            "credentials": {
+                "googleDriveOAuth2Api": {
+                    "id": "google-drive-cred",
+                    "name": "Google Drive account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "jsCode": "// Filter files not yet in Google Sheet\nconst sheetRows = $('Get All Processed IDs').all();\nconst driveFiles = $('List Init Posts Files').all();\n\n// Extract all Drive URLs / file IDs already tracked in sheet\nconst trackedUrls = sheetRows\n  .map(row => (row.json['Drive URL'] || ''))\n  .filter(url => url.length > 0);\n\n// Keep only files whose ID is NOT already in any tracked URL\nconst newFiles = driveFiles.filter(file => {\n  const fileId = file.json.id;\n  if (!fileId) return false;\n  // Skip Google Docs / Sheets / folder mime types\n  const mime = file.json.mimeType || '';\n  if (mime === 'application/vnd.google-apps.folder') return false;\n  return !trackedUrls.some(url => url.includes(fileId));\n});\n\nreturn newFiles;"
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000005",
+            "name": "Filter New Files Only",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                680,
+                380
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "strict"
+                    },
+                    "conditions": [
+                        {
+                            "id": "check-any-files",
+                            "leftValue": "={{ $items().length }}",
+                            "rightValue": 0,
+                            "operator": {
+                                "type": "number",
+                                "operation": "gt"
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {}
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000006",
+            "name": "Any New Files?",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2,
+            "position": [
+                900,
+                380
+            ]
+        },
+        {
+            "parameters": {
+                "assignments": {
+                    "assignments": [
+                        {
+                            "id": "no-content-msg",
+                            "name": "message",
+                            "value": "📭 Social Media Agent: No new content in Init Posts today.",
+                            "type": "string"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000007",
+            "name": "No New Content Notify",
+            "type": "n8n-nodes-base.set",
+            "typeVersion": 3.3,
+            "position": [
+                1120,
+                520
+            ]
+        },
+        {
+            "parameters": {
+                "chatId": "={{$env.TELEGRAM_CHAT_ID}}",
+                "text": "={{ $json.message }}",
+                "additionalFields": {}
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000008",
+            "name": "Send No New Content Msg",
+            "type": "n8n-nodes-base.telegram",
+            "typeVersion": 1.1,
+            "position": [
+                1340,
+                520
+            ],
+            "credentials": {
+                "telegramApi": {
+                    "id": "telegram-cred",
+                    "name": "Telegram account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "batchSize": 1,
+                "options": {}
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000009",
+            "name": "Loop Over New Files",
+            "type": "n8n-nodes-base.splitInBatches",
+            "typeVersion": 3,
+            "position": [
+                1120,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "get",
+                "fileId": {
+                    "__rl": true,
+                    "value": "={{ $json.id }}",
+                    "mode": "id"
+                },
+                "options": {
+                    "fields": "id, name, mimeType, parents, createdTime, webViewLink, size"
+                }
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000010",
+            "name": "Get File Metadata",
+            "type": "n8n-nodes-base.googleDrive",
+            "typeVersion": 3,
+            "position": [
+                1340,
+                300
+            ],
+            "credentials": {
+                "googleDriveOAuth2Api": {
+                    "id": "google-drive-cred",
+                    "name": "Google Drive account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "operation": "download",
+                "fileId": {
+                    "__rl": true,
+                    "value": "={{ $json.id }}",
+                    "mode": "id"
+                },
+                "options": {}
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000011",
+            "name": "Download File",
+            "type": "n8n-nodes-base.googleDrive",
+            "typeVersion": 3,
+            "position": [
+                1560,
+                300
+            ],
+            "credentials": {
+                "googleDriveOAuth2Api": {
+                    "id": "google-drive-cred",
+                    "name": "Google Drive account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "jsCode": "// Detect category from filename or parent folder name\nconst item = $input.item.json;\nconst filename = (item.name || '').toLowerCase();\nconst parentFolderName = (item.parent_folder_name || '').toLowerCase();\n\nlet category = null;\nlet categorySource = 'pending_ai';\n\n// Folder-based override (highest priority)\nif (parentFolderName === 'career') {\n  category = 'Career';\n  categorySource = 'folder_name';\n} else if (parentFolderName === 'social') {\n  category = 'Social';\n  categorySource = 'folder_name';\n}\n// Filename-based override (second priority)\nelse if (filename.startsWith('career_')) {\n  category = 'Career';\n  categorySource = 'filename_prefix';\n} else if (filename.startsWith('social_')) {\n  category = 'Social';\n  categorySource = 'filename_prefix';\n}\n\nreturn [{ json: { ...item, detected_category: category, category_source: categorySource, needs_ai_analysis: category === null } }];"
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000012",
+            "name": "Detect Category from Name",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                1780,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "resource": "image",
+                "operation": "analyze",
+                "modelId": {
+                    "__rl": true,
+                    "value": "gpt-4o",
+                    "mode": "list",
+                    "cachedResultName": "gpt-4o"
+                },
+                "inputType": "base64",
+                "text": "You are a professional social media content analyst with expertise in personal branding and platform strategy. Analyze the provided image or video thumbnail carefully.\n\nReturn ONLY a valid JSON object with exactly these fields — no other text:\n\n{\n  \"content_theme\": \"brief 1-sentence description of what is shown\",\n  \"mood\": \"one of: professional | casual | inspirational | humorous | educational | lifestyle\",\n  \"suggested_category\": \"one of: Career | Social | All\",\n  \"category_reason\": \"one sentence explaining why you chose this category\",\n  \"detected_elements\": [\"list\", \"of\", \"key\", \"visual\", \"elements\"],\n  \"content_type\": \"one of: achievement | workspace | event | travel | food | fashion | fitness | personal | product | other\",\n  \"quality_score\": \"one of: high | medium | low\",\n  \"best_platforms\": [\"ranked\", \"list\", \"of\", \"best\", \"platforms\"],\n  \"posting_urgency\": \"one of: timely (post ASAP) | evergreen (any time)\",\n  \"estimated_engagement\": \"one of: low | medium | high | viral-potential\"\n}",
+                "options": {}
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000013",
+            "name": "AI Vision Analysis",
+            "type": "@n8n/n8n-nodes-langchain.openAi",
+            "typeVersion": 1.4,
+            "position": [
+                2000,
+                240
+            ],
+            "credentials": {
+                "openAiApi": {
+                    "id": "openai-cred",
+                    "name": "OpenAI account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "resource": "text",
+                "operation": "message",
+                "modelId": {
+                    "__rl": true,
+                    "value": "gpt-4o",
+                    "mode": "list",
+                    "cachedResultName": "gpt-4o"
+                },
+                "messages": {
+                    "values": [
+                        {
+                            "role": "system",
+                            "content": "You are an elite social media copywriter managing a successful personal brand account.\nYou specialize in writing captions that drive real engagement, not vanity metrics.\n\nCAPTION RULES:\n- Career captions: Professional tone, 150-300 chars ideal, max 5 hashtags, include achievement/value angle\n- Social captions: Conversational, 80-200 chars ideal, 10-15 hashtags (mix popular + niche), 3-5 emojis\n- All captions: Start with strong hook, professional headline + casual body, works on both feed types\n\nFor EVERY caption include:\n- An attention-grabbing first line (hook)\n- The main message (body)\n- A clear call-to-action (CTA)\n- Relevant hashtags at the end\n- Emojis used tastefully (Career: 0-2, Social: 3-5)\n\nGenerate 3 caption variations. Return ONLY this JSON — no other text:\n[\n  {\n    \"variation\": 1,\n    \"caption\": \"full caption with hashtags and emojis\",\n    \"hook\": \"just the first line\",\n    \"cta\": \"the call to action\",\n    \"char_count\": 0,\n    \"optimized_for\": \"LinkedIn | Instagram | Universal\",\n    \"tone\": \"professional | casual | inspirational\"\n  },\n  { \"variation\": 2, \"caption\": \"\", \"hook\": \"\", \"cta\": \"\", \"char_count\": 0, \"optimized_for\": \"\", \"tone\": \"\" },\n  { \"variation\": 3, \"caption\": \"\", \"hook\": \"\", \"cta\": \"\", \"char_count\": 0, \"optimized_for\": \"\", \"tone\": \"\" }\n]"
+                        },
+                        {
+                            "role": "user",
+                            "content": "Content theme: {{ $json.content_theme }}\nCategory: {{ $json.suggested_category }}\nMood: {{ $json.mood }}\nContent type: {{ $json.content_type }}\nGenerate 3 caption variations now."
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000014",
+            "name": "AI Caption Generator",
+            "type": "@n8n/n8n-nodes-langchain.openAi",
+            "typeVersion": 1.4,
+            "position": [
+                2220,
+                300
+            ],
+            "credentials": {
+                "openAiApi": {
+                    "id": "openai-cred",
+                    "name": "OpenAI account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "jsCode": "// Parse AI Vision and Caption responses\nconst item = $input.item.json;\n\n// Parse vision result\nlet visionData = {};\ntry {\n  const visionText = item.message?.content || item.text || '{}';\n  const jsonMatch = visionText.match(/\\{[\\s\\S]*\\}/);\n  visionData = jsonMatch ? JSON.parse(jsonMatch[0]) : {};\n} catch (e) {\n  visionData = { content_theme: 'N/A', mood: 'casual', suggested_category: item.detected_category || 'Social', detected_elements: [], content_type: 'other' };\n}\n\n// Parse caption result (from previous node output)\nlet captions = [];\ntry {\n  const captionText = item.caption_response || item.choices?.[0]?.message?.content || '[]';\n  const arrMatch = captionText.match(/\\[[\\s\\S]*\\]/);\n  captions = arrMatch ? JSON.parse(arrMatch[0]) : [];\n} catch (e) {\n  captions = [{ variation: 1, caption: 'Content posted via AI Social Agent. #socialmedia', hook: '', cta: 'Follow for more!', char_count: 50, optimized_for: 'Universal', tone: 'casual' }];\n}\n\nconst finalCategory = item.detected_category || visionData.suggested_category || 'Social';\nconst platformMap = {\n  Career: 'LinkedIn, Twitter/X, Pinterest Career Board',\n  Social: 'Instagram, Facebook, Threads, TikTok, Snapchat, Pinterest Social Board, YouTube Shorts',\n  All: 'LinkedIn, Twitter/X, Pinterest Career Board, Instagram, Facebook, Threads, TikTok, Snapchat, Pinterest Social Board, YouTube Shorts'\n};\n\nreturn [{\n  json: {\n    ...item,\n    ...visionData,\n    category: finalCategory,\n    platform_category: finalCategory,\n    target_platforms: platformMap[finalCategory] || platformMap['All'],\n    ai_caption: captions[0]?.caption || '',\n    caption_v2: captions[1]?.caption || '',\n    caption_v3: captions[2]?.caption || '',\n    ai_analysis_notes: `Theme: ${visionData.content_theme || 'N/A'} | Mood: ${visionData.mood || 'N/A'} | Elements: ${(visionData.detected_elements || []).join(', ')}`\n  }\n}];"
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000015",
+            "name": "Parse AI Response",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                2440,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Generate unique Content ID: YYYYMMDD-NNN\nconst now = new Date();\nconst yyyy = now.getFullYear();\nconst mm = String(now.getMonth() + 1).padStart(2, '0');\nconst dd = String(now.getDate()).padStart(2, '0');\nconst dateStr = `${yyyy}${mm}${dd}`;\n\n// Get all sheet rows to determine next sequence number for today\nlet sheetRows = [];\ntry {\n  sheetRows = $('Get All Processed IDs').all();\n} catch(e) {\n  sheetRows = [];\n}\n\n// Count IDs that start with today's date\nconst todayCount = sheetRows.filter(row => {\n  const id = row.json['Content ID'] || '';\n  return id.startsWith(dateStr);\n}).length;\n\nconst sequenceNum = String(todayCount + 1).padStart(3, '0');\nconst contentId = `${dateStr}-${sequenceNum}`;\n\n// Calculate ISO week number\nconst startOfYear = new Date(yyyy, 0, 1);\nconst weekNum = Math.ceil(((now - startOfYear) / 86400000 + startOfYear.getDay() + 1) / 7);\n\nreturn [{ json: { ...$input.item.json, content_id: contentId, week_number: weekNum } }];"
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000016",
+            "name": "Generate Content ID",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                2660,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Calculate optimal posting time based on category\nconst category = $input.item.json.category || 'Social';\nconst now = new Date();\nconst day = now.getDay(); // 0=Sun, 6=Sat\nconst hour = now.getHours();\n\nfunction nextWindow(targetHour, targetDays) {\n  const days = targetDays || [1,2,3,4,5];\n  const date = new Date(now);\n  if (days.includes(day) && hour < targetHour) {\n    date.setHours(targetHour, 0, 0, 0);\n    return date;\n  }\n  let daysAhead = 1;\n  while (daysAhead <= 7) {\n    const nextDay = (day + daysAhead) % 7;\n    if (days.includes(nextDay)) {\n      date.setDate(date.getDate() + daysAhead);\n      date.setHours(targetHour, 0, 0, 0);\n      return date;\n    }\n    daysAhead++;\n  }\n  return date;\n}\n\nlet optimalTime;\nif (category === 'Career') {\n  optimalTime = hour < 9 ? nextWindow(9) : nextWindow(12);\n} else if (category === 'Social') {\n  if (hour < 7) optimalTime = nextWindow(7, [0,1,2,3,4,5,6]);\n  else if (hour < 12) optimalTime = nextWindow(12, [0,1,2,3,4,5,6]);\n  else if (hour < 18) optimalTime = nextWindow(18, [0,1,2,3,4,5,6]);\n  else optimalTime = nextWindow(7, [0,1,2,3,4,5,6]);\n} else {\n  optimalTime = nextWindow(9);\n}\n\nreturn [{ json: { ...$input.item.json, scheduled_time: optimalTime.toISOString() } }];"
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000017",
+            "name": "Calculate Optimal Time",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                2880,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "move",
+                "fileId": {
+                    "__rl": true,
+                    "value": "={{ $json.id }}",
+                    "mode": "id"
+                },
+                "folderId": {
+                    "__rl": true,
+                    "value": "={{$env.IN_PROGRESS_FOLDER_ID}}",
+                    "mode": "id"
+                },
+                "options": {}
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000018",
+            "name": "Move to In Progress",
+            "type": "n8n-nodes-base.googleDrive",
+            "typeVersion": 3,
+            "position": [
+                3100,
+                220
+            ],
+            "credentials": {
+                "googleDriveOAuth2Api": {
+                    "id": "google-drive-cred",
+                    "name": "Google Drive account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "operation": "append",
+                "documentId": {
+                    "__rl": true,
+                    "value": "={{$env.GOOGLE_SHEET_ID}}",
+                    "mode": "id"
+                },
+                "sheetName": {
+                    "__rl": true,
+                    "value": "Social Media Agent — Content Log",
+                    "mode": "name"
+                },
+                "columns": {
+                    "mappingMode": "defineBelow",
+                    "value": {
+                        "Content ID": "={{ $json.content_id }}",
+                        "File Name": "={{ $json.name }}",
+                        "Drive URL": "=https://drive.google.com/file/d/{{ $json.id }}/view",
+                        "File Type": "={{ $json.mimeType?.startsWith('video/') ? 'Video' : ($json.mimeType?.includes('gif') ? 'Carousel' : 'Image') }}",
+                        "AI Caption": "={{ $json.ai_caption }}",
+                        "Caption V2": "={{ $json.caption_v2 }}",
+                        "Caption V3": "={{ $json.caption_v3 }}",
+                        "Platform Category": "={{ $json.platform_category }}",
+                        "Target Platforms": "={{ $json.target_platforms }}",
+                        "Post Status": "Waiting",
+                        "Scheduled Time": "={{ $json.scheduled_time }}",
+                        "Drive Status": "In Progress",
+                        "AI Analysis Notes": "={{ $json.ai_analysis_notes }}",
+                        "Attempt Count": "=0",
+                        "Week Number": "={{ $json.week_number }}"
+                    },
+                    "matchingColumns": [],
+                    "schema": []
+                },
+                "options": {}
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000019",
+            "name": "Create Sheet Row",
+            "type": "n8n-nodes-base.googleSheets",
+            "typeVersion": 4.4,
+            "position": [
+                3100,
+                380
+            ],
+            "credentials": {
+                "googleSheetsOAuth2Api": {
+                    "id": "google-sheets-cred",
+                    "name": "Google Sheets account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "chatId": "={{$env.TELEGRAM_CHAT_ID}}",
+                "text": "🆕 New Post Ready for Approval!\n\n📁 File: {{ $json.name }}\n🎯 Category: {{ $json.platform_category }}\n📱 Platforms: {{ $json.target_platforms }}\n⏰ Optimal Time: {{ $json.scheduled_time }}\n\n📝 Caption Preview:\n{{ $json.ai_caption }}\n\n✅ To approve: Open Google Sheet → find row {{ $json.content_id }} → change status to Approved",
+                "additionalFields": {}
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000020",
+            "name": "Notify: Approval Needed",
+            "type": "n8n-nodes-base.telegram",
+            "typeVersion": 1.1,
+            "position": [
+                3320,
+                300
+            ],
+            "credentials": {
+                "telegramApi": {
+                    "id": "telegram-cred",
+                    "name": "Telegram account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "mode": "passThrough",
+                "output": "all"
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000021",
+            "name": "Collect All Results",
+            "type": "n8n-nodes-base.merge",
+            "typeVersion": 3,
+            "position": [
+                3540,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "chatId": "={{$env.TELEGRAM_CHAT_ID}}",
+                "text": "📊 Daily Discovery Summary\n\n✅ {{ $items().length }} new post(s) added to approval queue today.\nOpen your Google Sheet to review and approve.",
+                "additionalFields": {}
+            },
+            "id": "a1b2c3d4-0001-0001-0001-000000000022",
+            "name": "Send Discovery Summary",
+            "type": "n8n-nodes-base.telegram",
+            "typeVersion": 1.1,
+            "position": [
+                3760,
+                300
+            ],
+            "credentials": {
+                "telegramApi": {
+                    "id": "telegram-cred",
+                    "name": "Telegram account"
+                }
+            }
+        }
+    ],
+    "connections": {
+        "Daily 8AM Trigger": {
+            "main": [
+                [
+                    {
+                        "node": "Get All Processed IDs",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "List Init Posts Files",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Manual Test Trigger": {
+            "main": [
+                [
+                    {
+                        "node": "Get All Processed IDs",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "List Init Posts Files",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Get All Processed IDs": {
+            "main": [
+                [
+                    {
+                        "node": "Filter New Files Only",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "List Init Posts Files": {
+            "main": [
+                [
+                    {
+                        "node": "Filter New Files Only",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Filter New Files Only": {
+            "main": [
+                [
+                    {
+                        "node": "Any New Files?",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Any New Files?": {
+            "main": [
+                [
+                    {
+                        "node": "Loop Over New Files",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "No New Content Notify",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "No New Content Notify": {
+            "main": [
+                [
+                    {
+                        "node": "Send No New Content Msg",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Loop Over New Files": {
+            "main": [
+                [
+                    {
+                        "node": "Get File Metadata",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Collect All Results",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Get File Metadata": {
+            "main": [
+                [
+                    {
+                        "node": "Download File",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Download File": {
+            "main": [
+                [
+                    {
+                        "node": "Detect Category from Name",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Detect Category from Name": {
+            "main": [
+                [
+                    {
+                        "node": "AI Vision Analysis",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "AI Vision Analysis": {
+            "main": [
+                [
+                    {
+                        "node": "AI Caption Generator",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "AI Caption Generator": {
+            "main": [
+                [
+                    {
+                        "node": "Parse AI Response",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Parse AI Response": {
+            "main": [
+                [
+                    {
+                        "node": "Generate Content ID",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Generate Content ID": {
+            "main": [
+                [
+                    {
+                        "node": "Calculate Optimal Time",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Calculate Optimal Time": {
+            "main": [
+                [
+                    {
+                        "node": "Move to In Progress",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "Create Sheet Row",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Create Sheet Row": {
+            "main": [
+                [
+                    {
+                        "node": "Notify: Approval Needed",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Notify: Approval Needed": {
+            "main": [
+                [
+                    {
+                        "node": "Loop Over New Files",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Collect All Results": {
+            "main": [
+                [
+                    {
+                        "node": "Send Discovery Summary",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "pinData": {},
+    "settings": {
+        "executionOrder": "v1",
+        "errorWorkflow": "",
+        "callerPolicy": "workflowsFromSameOwner",
+        "timezone": "America/New_York"
+    },
+    "staticData": null,
+    "tags": [
+        {
+            "name": "social-media-agent",
+            "createdAt": "2024-01-01T00:00:00.000Z",
+            "updatedAt": "2024-01-01T00:00:00.000Z"
+        }
+    ],
+    "triggerCount": 2,
+    "versionId": "2"
+}

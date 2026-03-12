@@ -1,0 +1,710 @@
+{
+    "name": "Flow C — Nightly Cleanup & Reports",
+    "nodes": [
+        {
+            "parameters": {
+                "content": "## 🌙 FLOW C — NIGHTLY CLEANUP & REPORTS\n**Trigger:** Every night at 11:30 PM\n\n**Three parallel jobs:**\n\n1. **Retry Failed Posts**\n   - Find rows with `Post Status = Failed`\n   - If attempt count < 3 → reset to `Approved` (Flow B retries tomorrow)\n   - If attempt count ≥ 3 → move file to Failed Posts folder, mark permanent\n\n2. **Recover Orphan Files**\n   - Scan In Progress Drive folder\n   - Find any files with no matching Sheet entry\n   - Create `Waiting` rows so they get picked up\n\n3. **Weekly Report (Sundays only)**\n   - Aggregate last 7 days of Posted rows\n   - Calculate per-platform stats and success rate\n   - Send HTML email report via Gmail\n\n⚙️ **Credentials needed:** Google Sheets, Google Drive, Gmail",
+                "height": 340,
+                "width": 620,
+                "color": 4
+            },
+            "id": "c0000000-note-0000-0000-000000000001",
+            "name": "📋 FLOW OVERVIEW",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                240,
+                -100
+            ]
+        },
+        {
+            "parameters": {
+                "content": "## 🔁 RETRY LOGIC\nFailed rows with `Attempt Count < 3` are reset to `Approved`.\n\nFlow B (which runs every 2 hours starting at 8 AM) will automatically pick them up and try again tomorrow morning.\n\nMax retries: **3 attempts** total before permanent failure.",
+                "height": 170,
+                "width": 380,
+                "color": 5
+            },
+            "id": "c0000000-note-0000-0000-000000000002",
+            "name": "🔁 Retry Note",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                440,
+                560
+            ]
+        },
+        {
+            "parameters": {
+                "content": "## 👻 ORPHAN FILE DETECTION\nScans the In Progress Drive folder and compares file IDs against all Drive URLs in the Sheet.\n\nAny file **not** found in the Sheet is an orphan — it gets a new `Waiting` Sheet row so it won't be stuck forever.",
+                "height": 160,
+                "width": 380,
+                "color": 5
+            },
+            "id": "c0000000-note-0000-0000-000000000003",
+            "name": "👻 Orphan Note",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                440,
+                760
+            ]
+        },
+        {
+            "parameters": {
+                "content": "## 📧 WEEKLY REPORT (Sundays only)\nChecks if today is Sunday (`new Date().getDay() === 0`).\n\nIf yes, fetches all `Posted` rows from the last 7 days and generates an HTML email with:\n- Total posts by category\n- Per-platform post counts\n- Overall success rate\n\n💡 Set `REPORT_EMAIL` env var to your email address.",
+                "height": 190,
+                "width": 380,
+                "color": 6
+            },
+            "id": "c0000000-note-0000-0000-000000000004",
+            "name": "📧 Weekly Report Note",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                1340,
+                560
+            ]
+        },
+        {
+            "parameters": {
+                "content": "## ⛔ PERMANENT FAIL HANDLING\nFiles with `Attempt Count ≥ 3` are treated as permanent failures:\n\n1. File is moved from In Progress → **Failed Posts** Drive folder\n2. Sheet row updated: `Post Status = Failed`, `Drive Status = Failed`\n3. Error Log set to: \"Permanent failure — 3 or more posting attempts exhausted\"\n\n💡 Review the Failed Posts folder periodically. Re-upload to Init Posts to try again.",
+                "height": 180,
+                "width": 380,
+                "color": 1
+            },
+            "id": "c0000000-note-0000-0000-000000000005",
+            "name": "⛔ Permanent Fail Note",
+            "type": "n8n-nodes-base.stickyNote",
+            "typeVersion": 1,
+            "position": [
+                1100,
+                760
+            ]
+        },
+        {
+            "parameters": {
+                "rule": {
+                    "interval": [
+                        {
+                            "triggerAtHour": 23,
+                            "triggerAtMinute": 30
+                        }
+                    ]
+                }
+            },
+            "id": "c1b2c3d4-0003-0003-0003-000000000001",
+            "name": "Nightly 11:30PM",
+            "type": "n8n-nodes-base.scheduleTrigger",
+            "typeVersion": 1.1,
+            "position": [
+                240,
+                380
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "getAll",
+                "documentId": {
+                    "__rl": true,
+                    "value": "={{$env.GOOGLE_SHEET_ID}}",
+                    "mode": "id"
+                },
+                "sheetName": {
+                    "__rl": true,
+                    "value": "Social Media Agent — Content Log",
+                    "mode": "name"
+                },
+                "filters": {
+                    "conditions": [
+                        {
+                            "value1": "Post Status",
+                            "condition": "eq",
+                            "value2": "Failed"
+                        }
+                    ]
+                },
+                "options": {
+                    "returnAllMatches": true
+                }
+            },
+            "id": "c1b2c3d4-0003-0003-0003-000000000002",
+            "name": "Get Failed Rows",
+            "type": "n8n-nodes-base.googleSheets",
+            "typeVersion": 4.4,
+            "position": [
+                460,
+                300
+            ],
+            "credentials": {
+                "googleSheetsOAuth2Api": {
+                    "id": "google-sheets-cred",
+                    "name": "Google Sheets account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "jsCode": "// Filter rows that are retryable (attempt_count < 3)\nconst allFailed = $input.all();\n\nconst retryable = allFailed.filter(item => {\n  const attemptCount = parseInt(item.json['Attempt Count'] || '0', 10);\n  return attemptCount < 3;\n});\n\nconst permanent = allFailed.filter(item => {\n  const attemptCount = parseInt(item.json['Attempt Count'] || '0', 10);\n  return attemptCount >= 3;\n});\n\n// Pass retryable items through, attach permanent fail list as metadata\nreturn retryable.map(item => ({\n  json: {\n    ...item.json,\n    permanent_fails: permanent.map(p => p.json['Content ID'])\n  }\n}));"
+            },
+            "id": "c1b2c3d4-0003-0003-0003-000000000003",
+            "name": "Filter Retryable",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                680,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "strict"
+                    },
+                    "conditions": [
+                        {
+                            "id": "check-retryable",
+                            "leftValue": "={{ $items().length }}",
+                            "rightValue": 0,
+                            "operator": {
+                                "type": "number",
+                                "operation": "gt"
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {}
+            },
+            "id": "c1b2c3d4-0003-0003-0003-000000000004",
+            "name": "Any Retryable?",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2,
+            "position": [
+                900,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "update",
+                "documentId": {
+                    "__rl": true,
+                    "value": "={{$env.GOOGLE_SHEET_ID}}",
+                    "mode": "id"
+                },
+                "sheetName": {
+                    "__rl": true,
+                    "value": "Social Media Agent — Content Log",
+                    "mode": "name"
+                },
+                "columns": {
+                    "mappingMode": "defineBelow",
+                    "value": {
+                        "Post Status": "Approved"
+                    },
+                    "matchingColumns": [
+                        "Content ID"
+                    ],
+                    "schema": []
+                },
+                "options": {}
+            },
+            "id": "c1b2c3d4-0003-0003-0003-000000000005",
+            "name": "Reset to Approved",
+            "type": "n8n-nodes-base.googleSheets",
+            "typeVersion": 4.4,
+            "position": [
+                1120,
+                220
+            ],
+            "credentials": {
+                "googleSheetsOAuth2Api": {
+                    "id": "google-sheets-cred",
+                    "name": "Google Sheets account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "operation": "getChildren",
+                "driveId": {
+                    "__rl": true,
+                    "mode": "list",
+                    "value": "My Drive"
+                },
+                "folderId": {
+                    "__rl": true,
+                    "value": "={{$env.IN_PROGRESS_FOLDER_ID}}",
+                    "mode": "id"
+                },
+                "options": {
+                    "fields": "id, name, mimeType"
+                }
+            },
+            "id": "c1b2c3d4-0003-0003-0003-000000000006",
+            "name": "List In Progress Files",
+            "type": "n8n-nodes-base.googleDrive",
+            "typeVersion": 3,
+            "position": [
+                460,
+                480
+            ],
+            "credentials": {
+                "googleDriveOAuth2Api": {
+                    "id": "google-drive-cred",
+                    "name": "Google Drive account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "operation": "getAll",
+                "documentId": {
+                    "__rl": true,
+                    "value": "={{$env.GOOGLE_SHEET_ID}}",
+                    "mode": "id"
+                },
+                "sheetName": {
+                    "__rl": true,
+                    "value": "Social Media Agent — Content Log",
+                    "mode": "name"
+                },
+                "options": {
+                    "returnAllMatches": true
+                }
+            },
+            "id": "c1b2c3d4-0003-0003-0003-000000000007",
+            "name": "Get All Content IDs",
+            "type": "n8n-nodes-base.googleSheets",
+            "typeVersion": 4.4,
+            "position": [
+                680,
+                480
+            ],
+            "credentials": {
+                "googleSheetsOAuth2Api": {
+                    "id": "google-sheets-cred",
+                    "name": "Google Sheets account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "jsCode": "// Find orphaned files in In Progress that have no sheet entry\nconst driveFiles = $('List In Progress Files').all();\nconst sheetRows = $('Get All Content IDs').all();\n\n// Build set of tracked file IDs from Drive URLs in sheet\nconst trackedIds = new Set(\n  sheetRows\n    .map(row => {\n      const url = row.json['Drive URL'] || '';\n      const match = url.match(/\\/d\\/([^/]+)/);\n      return match ? match[1] : null;\n    })\n    .filter(id => id !== null)\n);\n\n// Find files in In Progress with no sheet entry\nconst orphans = driveFiles.filter(file => {\n  const mime = file.json.mimeType || '';\n  if (mime === 'application/vnd.google-apps.folder') return false;\n  return !trackedIds.has(file.json.id);\n});\n\nconsole.log(`Found ${orphans.length} orphan files out of ${driveFiles.length} In Progress files`);\nreturn orphans;"
+            },
+            "id": "c1b2c3d4-0003-0003-0003-000000000008",
+            "name": "Find Orphan Files",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                900,
+                480
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "append",
+                "documentId": {
+                    "__rl": true,
+                    "value": "={{$env.GOOGLE_SHEET_ID}}",
+                    "mode": "id"
+                },
+                "sheetName": {
+                    "__rl": true,
+                    "value": "Social Media Agent — Content Log",
+                    "mode": "name"
+                },
+                "columns": {
+                    "mappingMode": "defineBelow",
+                    "value": {
+                        "Content ID": "=ORPHAN-{{ $json.id.substring(0,8) }}",
+                        "File Name": "={{ $json.name }}",
+                        "Drive URL": "=https://drive.google.com/file/d/{{ $json.id }}/view",
+                        "File Type": "={{ $json.mimeType?.startsWith('video/') ? 'Video' : 'Image' }}",
+                        "Post Status": "Waiting",
+                        "Drive Status": "In Progress",
+                        "AI Analysis Notes": "Orphan file recovered by nightly cleanup",
+                        "Attempt Count": "=0"
+                    },
+                    "matchingColumns": [],
+                    "schema": []
+                },
+                "options": {}
+            },
+            "id": "c1b2c3d4-0003-0003-0003-000000000009",
+            "name": "Create Orphan Rows",
+            "type": "n8n-nodes-base.googleSheets",
+            "typeVersion": 4.4,
+            "position": [
+                1120,
+                480
+            ],
+            "credentials": {
+                "googleSheetsOAuth2Api": {
+                    "id": "google-sheets-cred",
+                    "name": "Google Sheets account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "options": {
+                        "caseSensitive": true,
+                        "leftValue": "",
+                        "typeValidation": "strict"
+                    },
+                    "conditions": [
+                        {
+                            "id": "is-sunday",
+                            "leftValue": "={{ new Date().getDay() }}",
+                            "rightValue": 0,
+                            "operator": {
+                                "type": "number",
+                                "operation": "equals"
+                            }
+                        }
+                    ],
+                    "combinator": "and"
+                },
+                "options": {}
+            },
+            "id": "c1b2c3d4-0003-0003-0003-000000000010",
+            "name": "Is Sunday?",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 2,
+            "position": [
+                1340,
+                380
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "getAll",
+                "documentId": {
+                    "__rl": true,
+                    "value": "={{$env.GOOGLE_SHEET_ID}}",
+                    "mode": "id"
+                },
+                "sheetName": {
+                    "__rl": true,
+                    "value": "Social Media Agent — Content Log",
+                    "mode": "name"
+                },
+                "filters": {
+                    "conditions": [
+                        {
+                            "value1": "Post Status",
+                            "condition": "eq",
+                            "value2": "Posted"
+                        }
+                    ]
+                },
+                "options": {
+                    "returnAllMatches": true
+                }
+            },
+            "id": "c1b2c3d4-0003-0003-0003-000000000011",
+            "name": "Get This Weeks Posts",
+            "type": "n8n-nodes-base.googleSheets",
+            "typeVersion": 4.4,
+            "position": [
+                1560,
+                300
+            ],
+            "credentials": {
+                "googleSheetsOAuth2Api": {
+                    "id": "google-sheets-cred",
+                    "name": "Google Sheets account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "jsCode": "// Calculate weekly statistics\nconst allPosts = $input.all();\n\n// Filter to only last 7 days\nconst sevenDaysAgo = new Date();\nsevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);\n\nconst thisWeekPosts = allPosts.filter(item => {\n  const postTime = item.json['Actual Post Time'];\n  if (!postTime) return false;\n  return new Date(postTime) >= sevenDaysAgo;\n});\n\n// Count by category\nconst byCategory = { Career: 0, Social: 0, All: 0 };\nthisWeekPosts.forEach(p => {\n  const cat = p.json['Platform Category'] || 'All';\n  byCategory[cat] = (byCategory[cat] || 0) + 1;\n});\n\n// Count failures\nconst totalFailed = allPosts.filter(item => item.json['Post Status'] === 'Failed').length;\nconst totalPosted = thisWeekPosts.length;\nconst successRate = allPosts.length > 0\n  ? Math.round((totalPosted / (totalPosted + totalFailed)) * 100)\n  : 0;\n\n// Platform breakdown from Posted URLs\nconst platformCounts = {};\nthisWeekPosts.forEach(item => {\n  const urls = (item.json['Posted URLs'] || '').split('\\n');\n  urls.forEach(url => {\n    const match = url.match(/^([^:]+):/); \n    if (match) {\n      const platform = match[1].trim();\n      platformCounts[platform] = (platformCounts[platform] || 0) + 1;\n    }\n  });\n});\n\nconst platformRows = Object.entries(platformCounts)\n  .sort((a, b) => b[1] - a[1])\n  .map(([platform, count]) => `<tr><td>${platform}</td><td style='text-align:center'>${count}</td></tr>`)\n  .join('');\n\nconst now = new Date();\nconst reportHtml = `\n<h2>📊 Weekly Social Media Agent Report</h2>\n<p><strong>Week ending:</strong> ${now.toDateString()}</p>\n\n<h3>Summary</h3>\n<table border='1' cellpadding='8' style='border-collapse:collapse;'>\n  <tr><th>Metric</th><th>Value</th></tr>\n  <tr><td>Total Posts This Week</td><td>${totalPosted}</td></tr>\n  <tr><td>Career Posts</td><td>${byCategory.Career}</td></tr>\n  <tr><td>Social Posts</td><td>${byCategory.Social}</td></tr>\n  <tr><td>All-Platform Posts</td><td>${byCategory.All}</td></tr>\n  <tr><td>Current Failed Queue</td><td>${totalFailed}</td></tr>\n  <tr><td>Success Rate</td><td>${successRate}%</td></tr>\n</table>\n\n<h3>Posting by Platform</h3>\n<table border='1' cellpadding='8' style='border-collapse:collapse;'>\n  <tr><th>Platform</th><th>Posts</th></tr>\n  ${platformRows || '<tr><td colspan=2>No data</td></tr>'}\n</table>\n\n<p><em>Generated automatically by your Social Media AI Agent 🤖</em></p>\n`;\n\nreturn [{ json: {\n  total_posted: totalPosted,\n  total_failed: totalFailed,\n  success_rate: successRate,\n  by_category: byCategory,\n  platform_counts: platformCounts,\n  report_html: reportHtml\n}}];"
+            },
+            "id": "c1b2c3d4-0003-0003-0003-000000000012",
+            "name": "Calculate Weekly Stats",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                1780,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "sendTo": "={{$env.REPORT_EMAIL}}",
+                "subject": "=📊 Weekly Social Media Agent Report — Week of {{ new Date().toDateString() }}",
+                "emailType": "html",
+                "message": "={{ $json.report_html }}",
+                "options": {}
+            },
+            "id": "c1b2c3d4-0003-0003-0003-000000000013",
+            "name": "Send Weekly Report",
+            "type": "n8n-nodes-base.gmail",
+            "typeVersion": 2.1,
+            "position": [
+                2000,
+                300
+            ],
+            "credentials": {
+                "gmailOAuth2": {
+                    "id": "gmail-cred",
+                    "name": "Gmail account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "operation": "move",
+                "fileId": {
+                    "__rl": true,
+                    "value": "={{ $json.file_id }}",
+                    "mode": "id"
+                },
+                "folderId": {
+                    "__rl": true,
+                    "value": "={{$env.FAILED_FOLDER_ID}}",
+                    "mode": "id"
+                },
+                "options": {}
+            },
+            "id": "c1b2c3d4-0003-0003-0003-000000000014",
+            "name": "Move Permanent Fails",
+            "type": "n8n-nodes-base.googleDrive",
+            "typeVersion": 3,
+            "position": [
+                1120,
+                620
+            ],
+            "continueOnFail": true,
+            "credentials": {
+                "googleDriveOAuth2Api": {
+                    "id": "google-drive-cred",
+                    "name": "Google Drive account"
+                }
+            }
+        },
+        {
+            "parameters": {
+                "operation": "update",
+                "documentId": {
+                    "__rl": true,
+                    "value": "={{$env.GOOGLE_SHEET_ID}}",
+                    "mode": "id"
+                },
+                "sheetName": {
+                    "__rl": true,
+                    "value": "Social Media Agent — Content Log",
+                    "mode": "name"
+                },
+                "columns": {
+                    "mappingMode": "defineBelow",
+                    "value": {
+                        "Post Status": "Failed",
+                        "Drive Status": "Failed",
+                        "Error Log": "Permanent failure — 3 or more posting attempts exhausted. File moved to Failed Posts folder."
+                    },
+                    "matchingColumns": [
+                        "Content ID"
+                    ],
+                    "schema": []
+                },
+                "options": {}
+            },
+            "id": "c1b2c3d4-0003-0003-0003-000000000015",
+            "name": "Mark Permanent Failed",
+            "type": "n8n-nodes-base.googleSheets",
+            "typeVersion": 4.4,
+            "position": [
+                1340,
+                620
+            ],
+            "credentials": {
+                "googleSheetsOAuth2Api": {
+                    "id": "google-sheets-cred",
+                    "name": "Google Sheets account"
+                }
+            }
+        }
+    ],
+    "connections": {
+        "Nightly 11:30PM": {
+            "main": [
+                [
+                    {
+                        "node": "Get Failed Rows",
+                        "type": "main",
+                        "index": 0
+                    },
+                    {
+                        "node": "List In Progress Files",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Get Failed Rows": {
+            "main": [
+                [
+                    {
+                        "node": "Filter Retryable",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Filter Retryable": {
+            "main": [
+                [
+                    {
+                        "node": "Any Retryable?",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Any Retryable?": {
+            "main": [
+                [
+                    {
+                        "node": "Reset to Approved",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                [
+                    {
+                        "node": "Move Permanent Fails",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Reset to Approved": {
+            "main": [
+                [
+                    {
+                        "node": "Is Sunday?",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "List In Progress Files": {
+            "main": [
+                [
+                    {
+                        "node": "Get All Content IDs",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Get All Content IDs": {
+            "main": [
+                [
+                    {
+                        "node": "Find Orphan Files",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Find Orphan Files": {
+            "main": [
+                [
+                    {
+                        "node": "Create Orphan Rows",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Create Orphan Rows": {
+            "main": [
+                [
+                    {
+                        "node": "Is Sunday?",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Is Sunday?": {
+            "main": [
+                [
+                    {
+                        "node": "Get This Weeks Posts",
+                        "type": "main",
+                        "index": 0
+                    }
+                ],
+                []
+            ]
+        },
+        "Get This Weeks Posts": {
+            "main": [
+                [
+                    {
+                        "node": "Calculate Weekly Stats",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Calculate Weekly Stats": {
+            "main": [
+                [
+                    {
+                        "node": "Send Weekly Report",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Move Permanent Fails": {
+            "main": [
+                [
+                    {
+                        "node": "Mark Permanent Failed",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    },
+    "pinData": {},
+    "settings": {
+        "executionOrder": "v1",
+        "errorWorkflow": "",
+        "callerPolicy": "workflowsFromSameOwner",
+        "timezone": "America/New_York"
+    },
+    "staticData": null,
+    "tags": [
+        {
+            "name": "social-media-agent",
+            "createdAt": "2024-01-01T00:00:00.000Z",
+            "updatedAt": "2024-01-01T00:00:00.000Z"
+        }
+    ],
+    "triggerCount": 1,
+    "versionId": "2"
+}
